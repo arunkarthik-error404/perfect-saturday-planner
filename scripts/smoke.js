@@ -6,7 +6,7 @@ import '../lib/env.js';
 const BASE = process.env.BASE_URL;
 // With a key (or EXPECT_LLM=1 against a live URL), a silent fallback to the
 // rule-based planner counts as a failure.
-const EXPECT_LLM = process.env.EXPECT_LLM === '1' || (!BASE && Boolean(process.env.ANTHROPIC_API_KEY));
+const EXPECT_LLM = process.env.EXPECT_LLM === '1' || (!BASE && Boolean(process.env.GEMINI_API_KEY || process.env.ANTHROPIC_API_KEY));
 let runAgent;
 if (!BASE) ({ runAgent } = await import('../lib/agent.js'));
 console.log(`target: ${BASE || 'in-process'} | expecting ${EXPECT_LLM ? 'LLM agent' : 'rule-based planner'}`);
