@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saturday Planner</title>
+<meta name="description" content="An AI agent that plans a fun, realistic Saturday around your city, budget, mood and constraints.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>☀️</text></svg>">
+<style>
+:root {
+  --bg: #f7f5f0; --panel: #ffffff; --ink: #1d1b17; --muted: #6b665c; --line: #e6e1d6;
+  --accent: #d9572b; --accent-ink: #ffffff; --soft: #fbeee7; --ok: #2f7d4f; --warn: #a86400; --bad: #b42318;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #15140f; --panel: #1e1d18; --ink: #f1ede4; --muted: #a39d90; --line: #33312a; --accent: #f07a4a; --accent-ink: #1a0f0a; --soft: #2c211b; --ok: #5fc287; --warn: #f0b04a; --bad: #ff7b6e; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 24px 16px 64px; }
+header h1 { margin: 0; font-size: 28px; letter-spacing: -0.02em; }
+header p { margin: 4px 0 0; color: var(--muted); }
+.grid { display: grid; grid-template-columns: 380px 1fr; gap: 20px; margin-top: 20px; align-items: start; }
+@media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+.tabs { display: flex; gap: 4px; background: var(--bg); padding: 4px; border-radius: 10px; margin-bottom: 14px; }
+.tabs button { flex: 1; border: 0; background: transparent; color: var(--muted); padding: 7px; border-radius: 7px; font: inherit; cursor: pointer; }
+.tabs button.on { background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin: 12px 0 4px; }
+input, textarea { width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); color: var(--ink); font: inherit; }
+textarea { min-height: 140px; resize: vertical; }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+.btn { width: 100%; margin-top: 16px; padding: 12px; border: 0; border-radius: 10px; background: var(--accent); color: var(--accent-ink); font: 600 15px system-ui, sans-serif; cursor: pointer; }
+.btn:disabled { opacity: .6; cursor: progress; }
+.presets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+.presets button { border: 1px solid var(--line); background: transparent; color: var(--muted); border-radius: 999px; padding: 4px 10px; font-size: 12px; cursor: pointer; }
+.presets button:hover { color: var(--ink); border-color: var(--muted); }
+h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; }
+.trace { font-size: 13px; max-height: 420px; overflow: auto; }
+.ev { padding: 6px 0; border-top: 1px dashed var(--line); }
+.ev:first-child { border-top: 0; }
+.ev .tool { font-family: var(--mono); font-weight: 600; }
+.ev .ms { color: var(--muted); font-family: var(--mono); font-size: 12px; }
+.ev.think { color: var(--muted); font-style: italic; }
+.ev.warn { color: var(--warn); }
+.ev details summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+.ev pre { font-family: var(--mono); font-size: 11.5px; background: var(--bg); padding: 8px; border-radius: 8px; overflow: auto; max-height: 240px; white-space: pre-wrap; word-break: break-word; }
+.spin { display: inline-block; width: 10px; height: 10px; border: 2px solid var(--accent); border-right-color: transparent; border-radius: 50%; animation: s .8s linear infinite; vertical-align: -1px; }
+@keyframes s { to { transform: rotate(360deg); } }
+.empty { color: var(--muted); padding: 30px 0; text-align: center; }
+.plan h3 { font-size: 22px; margin: 0 0 4px; letter-spacing: -0.01em; }
+.plan .sum { color: var(--muted); margin: 0 0 14px; }
+.meter { height: 8px; background: var(--bg); border-radius: 99px; overflow: hidden; margin: 6px 0 4px; }
+.meter i { display: block; height: 100%; background: var(--ok); }
+.meter.over i { background: var(--warn); }
+.stats { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--muted); }
+.stats b { color: var(--ink); }
+.stop { display: grid; grid-template-columns: 74px 1fr; gap: 12px; padding: 14px 0; border-top: 1px solid var(--line); }
+.stop .time { font-family: var(--mono); font-size: 13px; color: var(--accent); font-weight: 600; }
+.stop .name { font-weight: 650; font-size: 16px; }
+.stop .name a { color: inherit; text-decoration: none; border-bottom: 1px dotted var(--muted); }
+.badges { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 6px; }
+.badge { font-size: 11px; padding: 1px 7px; border-radius: 99px; background: var(--bg); color: var(--muted); border: 1px solid var(--line); }
+.badge.live { color: var(--ok); border-color: currentColor; }
+.badge.hot { color: var(--warn); border-color: currentColor; }
+.why { background: var(--soft); border-radius: 8px; padding: 6px 10px; font-size: 13.5px; margin-top: 6px; }
+.travel { font-size: 12px; color: var(--muted); margin-top: 8px; }
+.box { margin-top: 14px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); }
+.box h4 { margin: 0 0 6px; font-size: 13px; }
+.box ul { margin: 0; padding-left: 18px; }
+.box.tw { border-color: var(--warn); }
+.err { color: var(--bad); }
+.clarify input { margin-bottom: 8px; }
+.engine { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 14px; }
+footer { margin-top: 28px; color: var(--muted); font-size: 12px; text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>☀️ Saturday Planner</h1>
+    <p>Tell it your city, budget, time and mood. An agent pulls real places, checks the plan against your constraints, and shows its work.</p>
+  </header>
+
+  <div class="grid">
+    <div class="card">
+      <div class="tabs">
+        <button type="button" id="tab-form" class="on">Form</button>
+        <button type="button" id="tab-text">Just tell me</button>
+      </div>
+      <form id="f">
+        <div id="form-fields">
+          <div class="row">
+            <div><label for="city">City</label><input id="city" value="Bangalore" autocomplete="off"></div>
+            <div><label for="budget">Budget</label><input id="budget" type="number" min="0" value="2000"></div>
+          </div>
+          <div class="row">
+            <div><label for="available_time">Time available</label><input id="available_time" value="4 hours"></div>
+            <div><label for="start_time">Start at</label><input id="start_time" value="15:00"></div>
+          </div>
+          <label for="mood">Mood</label><input id="mood" value="tired but wants to do something fun">
+          <label for="interests">Interests</label><input id="interests" value="food, music, walks">
+          <label for="constraints">Constraints</label><input id="constraints" value="vegetarian, avoid crowded places">
+          <div class="hint">Comma-separated. Budget is per person in local currency.</div>
+        </div>
+        <div id="text-fields" hidden>
+          <label for="free_text">Describe your Saturday</label>
+          <textarea id="free_text" placeholder="e.g. I'm in Mumbai with about ₹1500 and 3 hours from 4pm. Feeling lazy, love books and the sea, no crowds please, vegetarian."></textarea>
+        </div>
+        <button class="btn" id="go" type="submit">Plan my Saturday</button>
+      </form>
+      <div class="presets">
+        <button type="button" data-p="example">Example (Bangalore)</button>
+        <button type="button" data-p="mumbai">Free text: Mumbai</button>
+        <button type="button" data-p="vague">Vague request</button>
+        <button type="button" data-p="tight">Tight budget</button>
+        <button type="button" data-p="unknown">Unknown city</button>
+      </div>
+    </div>
+
+    <div style="display:grid; gap:20px">
+      <div class="card"><h2>Your plan</h2><div id="out" class="empty">Your plan shows up here.</div></div>
+      <div class="card"><h2>Agent trace</h2><div id="trace" class="trace"><div class="empty">Each tool call the agent makes is streamed here.</div></div></div>
+    </div>
+  </div>
+  <footer>Places: OpenStreetMap (live) + a hand-curated list. Prices and crowd levels are estimates. Agent: Claude with tool use, plus a rule-based fallback.</footer>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let mode = 'form';
+let lastInput = null;
+
+function setMode(m) {
+  mode = m;
+  $('tab-form').classList.toggle('on', m === 'form');
+  $('tab-text').classList.toggle('on', m === 'text');
+  $('form-fields').hidden = m !== 'form';
+  $('text-fields').hidden = m !== 'text';
+}
+$('tab-form').onclick = () => setMode('form');
+$('tab-text').onclick = () => setMode('text');
+
+const PRESETS = {
+  example: { form: { city: 'Bangalore', budget: 2000, available_time: '4 hours', start_time: '15:00', mood: 'tired but wants to do something fun', interests: 'food, music, walks', constraints: 'vegetarian, avoid crowded places' } },
+  mumbai: { text: "I'm in Mumbai with about ₹1500 and 3 hours from 4pm. Feeling lazy, love books, art and the sea. No crowds please, vegetarian." },
+  vague: { text: 'bored. plan something?' },
+  tight: { form: { city: 'Delhi', budget: 300, available_time: '5 hours', start_time: '11:00', mood: 'curious, a bit restless', interests: 'art, history, food', constraints: 'vegetarian' } },
+  unknown: { form: { city: 'Hogsmeade Junction', budget: 40, available_time: '3 hours', start_time: '14:00', mood: 'chill', interests: 'books, coffee', constraints: '' } },
+};
+document.querySelectorAll('[data-p]').forEach((b) => b.onclick = () => {
+  const p = PRESETS[b.dataset.p];
+  if (p.form) { setMode('form'); for (const [k, v] of Object.entries(p.form)) $(k).value = v; }
+  else { setMode('text'); $('free_text').value = p.text; }
+});
+
+function readInput() {
+  if (mode === 'text') return { free_text: $('free_text').value.trim() };
+  const list = (s) => s.split(',').map((x) => x.trim()).filter(Boolean);
+  return {
+    city: $('city').value.trim(), budget: $('budget').value, available_time: $('available_time').value.trim(),
+    start_time: $('start_time').value.trim(), mood: $('mood').value.trim(),
+    interests: list($('interests').value), constraints: list($('constraints').value),
+  };
+}
+
+$('f').onsubmit = (e) => { e.preventDefault(); run(readInput()); };
+
+// ---------- trace ----------
+const TOOL_LABEL = {
+  parse_preferences: 'Understanding your preferences', get_activity_options: 'Finding things to do', get_food_options: 'Finding places to eat',
+  estimate_cost: 'Estimating cost and travel', validate_plan: 'Checking the plan', submit_final_plan: 'Submitting the final plan', ask_clarifying_questions: 'Asking you a question',
+};
+const open = new Map();
+function inputSummary(tool, input) {
+  if (!input) return '';
+  if (input.stops != null) return Array.isArray(input.stops) ? `${input.stops.length} stops` : `${input.stops} stops`;
+  if (input.city) return [input.city, input.interests?.join(', '), input.constraints?.join(', '), input.budget && `budget ${input.budget}`].filter(Boolean).join(' · ');
+  return '';
+}
+function outputSummary(tool, o) {
+  if (!o) return '';
+  if (o.options) return `${o.options.length} options (${o.data_source})${o.live_data_note ? ' · ' + o.live_data_note : ''}`;
+  if (tool === 'validate_plan') return o.ok ? `OK${o.warnings?.length ? `, ${o.warnings.length} warning(s)` : ''}` : `${o.errors.length} problem(s) to fix`;
+  if (tool === 'estimate_cost') return `total ${o.total} of ${o.budget} ${o.currency}${o.over_budget_by ? ` (over by ${o.over_budget_by})` : ''}`;
+  if (tool === 'parse_preferences') return [o.city || 'no city', o.energy + ' energy', o.interests?.join(', '), o.needs_clarification && 'needs clarification'].filter(Boolean).join(' · ');
+  if (o.ok === false || o.accepted === false) return 'rejected, revising';
+  return '';
+}
+function addEv(html, cls = '') {
+  const t = $('trace');
+  if (t.querySelector('.empty')) t.innerHTML = '';
+  const d = document.createElement('div');
+  d.className = 'ev ' + cls;
+  d.innerHTML = html;
+  t.appendChild(d);
+  t.scrollTop = t.scrollHeight;
+  return d;
+}
+function onEvent(ev) {
+  if (ev.type === 'tool_start') {
+    const d = addEv(`<span class="spin"></span> <span class="tool">${esc(ev.tool)}</span> <span class="ms">${esc(TOOL_LABEL[ev.tool] || '')}</span><div class="ms">${esc(inputSummary(ev.tool, ev.input))}</div>`);
+    open.set(ev.tool + (open.has(ev.tool) ? Math.random() : ''), d);
+    d.dataset.tool = ev.tool;
+    d.dataset.input = JSON.stringify(ev.input ?? {}, null, 2);
+  } else if (ev.type === 'tool_end') {
+    const d = [...$('trace').querySelectorAll('.ev')].reverse().find((x) => x.dataset.tool === ev.tool && x.querySelector('.spin'));
+    const body = `<span class="tool">${ev.error ? '✗' : '✓'} ${esc(ev.tool)}</span> <span class="ms">${ev.ms ?? 0} ms</span>
+      <div class="${ev.error ? 'err' : 'ms'}">${esc(ev.error || outputSummary(ev.tool, ev.output))}</div>
+      <details><summary>input / output</summary><pre>${esc(d?.dataset.input || '')}</pre><pre>${esc(JSON.stringify(ev.output ?? ev.error, null, 2))}</pre></details>`;
+    if (d) d.innerHTML = body; else addEv(body);
+  } else if (ev.type === 'thinking') {
+    addEv('💭 ' + esc(ev.text.length > 600 ? ev.text.slice(0, 600) + '…' : ev.text), 'think');
+  } else if (ev.type === 'note') {
+    addEv((ev.level === 'warn' ? '⚠️ ' : 'ℹ️ ') + esc(ev.text), ev.level === 'warn' ? 'warn' : '');
+  } else if (ev.type === 'done') {
+    addEv(`✅ Done${ev.ms ? ` in ${(ev.ms / 1000).toFixed(1)}s` : ''}`);
+  } else if (ev.type === 'error') {
+    addEv('✗ ' + esc(ev.message), 'err');
+    $('out').innerHTML = `<p class="err">${esc(ev.message)}</p><p class="ms">Try again, or switch to a preset.</p>`;
+  } else if (ev.type === 'result') {
+    if (ev.type === 'result' && ev.plan) renderPlan(ev.plan);
+    else if (ev.questions) renderClarify(ev.questions);
+  }
+}
+
+// ---------- run ----------
+async function run(input) {
+  lastInput = input;
+  $('go').disabled = true;
+  $('go').textContent = 'Planning…';
+  $('trace').innerHTML = '';
+  $('out').className = '';
+  $('out').innerHTML = '<div class="empty"><span class="spin"></span> The agent is working. Watch the trace below.</div>';
+  try {
+    const res = await fetch('/api/plan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) });
+    if (!res.ok || !res.body) throw new Error(`Server returned ${res.status}`);
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    let gotResult = false;
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, i).trim();
+        buf = buf.slice(i + 1);
+        if (!line) continue;
+        const ev = JSON.parse(line);
+        if (ev.type === 'result' || ev.type === 'error') gotResult = true;
+        onEvent(ev);
+      }
+    }
+    if (!gotResult) throw new Error('The connection closed before the plan was ready (the server may have timed out).');
+  } catch (e) {
+    $('out').innerHTML = `<p class="err">Couldn't finish the plan: ${esc(e.message)}</p><p class="ms">Check your connection and try again.</p>`;
+    addEv('✗ ' + esc(e.message), 'err');
+  } finally {
+    $('go').disabled = false;
+    $('go').textContent = 'Plan my Saturday';
+  }
+}
+
+// ---------- render ----------
+const CROWD = { low: 'quiet', medium: 'moderate crowd', high: 'often crowded' };
+const VEG = { only: 'pure veg', friendly: 'veg options', unknown: 'veg: unknown', no: 'non-veg' };
+const SRC = { curated: 'curated', openstreetmap: 'live · OSM', generic: 'generic' };
+
+function renderPlan(p) {
+  const t = p.totals || {};
+  const pct = t.budget ? Math.min(100, Math.round((t.cost / t.budget) * 100)) : 0;
+  const stops = (p.stops || []).map((s) => `
+    <div class="stop">
+      <div class="time">${esc(s.start_time)}<br><span class="ms">${esc(s.end_time)}</span></div>
+      <div>
+        <div class="name">${s.maps_url ? `<a href="${esc(s.maps_url)}" target="_blank" rel="noopener">${esc(s.name)}</a>` : esc(s.name)}</div>
+        <div class="badges">
+          ${s.area ? `<span class="badge">${esc(s.area)}</span>` : ''}
+          <span class="badge">${s.cost ? esc(t.symbol + s.cost) + (s.cost_is_estimate ? ' est.' : '') : 'free'}</span>
+          ${s.crowd ? `<span class="badge ${s.crowd === 'high' ? 'hot' : ''}">${CROWD[s.crowd]}</span>` : ''}
+          ${s.veg ? `<span class="badge">${VEG[s.veg] || esc(s.veg)}</span>` : ''}
+          ${s.source ? `<span class="badge ${s.source === 'openstreetmap' ? 'live' : ''}">${SRC[s.source] || esc(s.source)}</span>` : ''}
+          ${s.hours ? `<span class="badge">hours ${esc(s.hours)}</span>` : ''}
+        </div>
+        <div>${esc(s.what_to_do)}</div>
+        <div class="why"><b>Why it fits:</b> ${esc(s.why_it_fits)}</div>
+        ${s.travel_to_next ? `<div class="travel">↓ ${esc(s.travel_to_next.mode)} · ${s.travel_to_next.km ?? '?'} km · ~${s.travel_to_next.minutes} min${s.travel_to_next.cost ? ' · ' + esc(t.symbol + s.travel_to_next.cost) : ''}</div>` : ''}
+      </div>
+    </div>`).join('');
+  const list = (title, items, cls = '') => items?.length ? `<div class="box ${cls}"><h4>${title}</h4><ul>${items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '';
+  $('out').className = 'plan';
+  $('out').innerHTML = `
+    <h3>${esc(p.title)}</h3>
+    <p class="sum">${esc(p.summary)}</p>
+    <div class="stats"><span>Total <b>${esc(t.symbol)}${t.cost}</b> of ${esc(t.symbol)}${t.budget}</span><span>Window <b>${esc(t.window)}</b></span>${t.ends ? `<span>Ends <b>${esc(t.ends)}</b></span>` : ''}</div>
+    <div class="meter ${t.cost > t.budget ? 'over' : ''}"><i style="width:${pct}%"></i></div>
+    ${stops}
+    ${list('Trade-offs', p.tradeoffs, 'tw')}
+    ${p.backup_plan ? `<div class="box"><h4>Backup plan</h4>${esc(p.backup_plan)}</div>` : ''}
+    ${list('Assumptions', p.assumptions)}
+    <div class="engine">engine: ${esc(p.engine)} · data: ${esc(Object.values(p.data_sources || {}).join(' / '))}</div>`;
+}
+
+function renderClarify(questions) {
+  $('out').className = 'clarify';
+  $('out').innerHTML = `<p><b>Quick question${questions.length > 1 ? 's' : ''} before I plan:</b></p>
+    ${questions.map((q, i) => `<label for="q${i}">${esc(q)}</label><input id="q${i}" placeholder="Your answer">`).join('')}
+    <button class="btn" id="answer">Continue</button>`;
+  $('answer').onclick = () => {
+    const answers = questions.map((q, i) => ({ q, a: $('q' + i).value.trim() })).filter((x) => x.a);
+    if (!answers.length) return;
+    run({ ...lastInput, answers: [...(lastInput.answers || []), ...answers] });
+  };
+}
+</script>
+</body>
+</html>
